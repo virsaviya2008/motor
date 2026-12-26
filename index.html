@@ -410,17 +410,15 @@ header .slashes{width:30px;height:18px;fill:var(--glow)}
 .bk-call b{white-space:nowrap}
 .bk-sub{margin:0 0 10px;color:#62635f;font-size:15px}
 @media(max-width:600px){.bk-ok{width:52px;height:52px;margin-bottom:14px}.bk-call{font-size:18px;margin-bottom:20px}#booking #result h3{margin-right:0}}
-/* iPhone: дата и время той же ширины и высоты, что остальные поля */
+/* дата и время: видимое поле своё, системное лежит сверху прозрачным, поэтому его размер ни на что не влияет */
 dialog#booking{overflow-x:hidden}
-#booking .bk,#booking form,#booking .bk-2,#booking .bk-f{min-width:0;max-width:100%}
 #booking .bk-2>*{min-width:0}
-#booking .bk-f input{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;text-align:left;line-height:normal}
-#booking input::-webkit-date-and-time-value{margin:0;min-height:1.3em;line-height:1.3;text-align:left}
-@supports (-webkit-touch-callout:none){
-#booking #date,#booking #time{display:block;padding-right:44px;background-repeat:no-repeat;background-position:right 14px center;background-size:20px 20px}
-#booking #date{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316171a' stroke-width='2'%3E%3Cpath d='M4 5h16v16H4zM4 10h16M8 2v5M16 2v5'/%3E%3C/svg%3E")}
-#booking #time{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316171a' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
-}
+.bk-box{display:block;position:relative;width:100%;height:63px;margin-top:12px;overflow:hidden;border:1px solid #c6c4ba;border-radius:12px;background:#fffef9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2316171a' stroke-width='2'%3E%3Cpath d='M4 5h16v16H4zM4 10h16M8 2v5M16 2v5'/%3E%3C/svg%3E") no-repeat right 16px center}
+.bk-box.clock{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2316171a' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E")}
+.bk-val{position:absolute;left:16px;right:46px;top:50%;transform:translateY(-50%);overflow:hidden;white-space:nowrap;font:400 19px/1.3 Onest,sans-serif;color:#16171a}
+#booking .bk-box input{-webkit-appearance:none;appearance:none;position:absolute;inset:0;width:100%;min-width:0;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:pointer}
+.bk-box:focus-within{outline:3px solid #16171a;outline-offset:2px}
+@media(max-width:600px){.bk-box{height:54px;margin-top:8px;background-position:right 12px center}.bk-val{left:10px;font-size:16px}}
 </style>
 </head>
 <body>
@@ -537,8 +535,8 @@ dialog#booking{overflow-x:hidden}
     <form id="form" novalidate autocomplete="off">
       <label class="bk-f">Услуга<select id="service"><option>Замена масла</option><option>Замена фильтров</option><option>Диагностика подвески</option></select></label>
       <div class="bk-2">
-        <label class="bk-f">Дата визита<input type="date" id="date"></label>
-        <label class="bk-f">Желаемое время<input type="time" id="time" min="09:00" max="17:15" step="900" value="10:00"></label>
+        <label class="bk-f">Дата визита<span class="bk-box"><span class="bk-val" id="dateVal" aria-hidden="true"></span><input type="date" id="date"></span></label>
+        <label class="bk-f">Желаемое время<span class="bk-box clock"><span class="bk-val" id="timeVal" aria-hidden="true">10:00</span><input type="time" id="time" min="09:00" max="17:15" step="900" value="10:00"></span></label>
       </div>
       <div class="bk-ruler">
         <div class="bk-track"><div id="ticks" aria-hidden="true"></div><input type="range" id="slider" min="0" max="33" step="1" value="4" aria-label="Время визита на шкале"></div>
@@ -601,7 +599,17 @@ function paint(){
   [...$('ticks').children].forEach((t,i) => t.className = (i % 4 === 0 ? 'big ' : '') + (i < +slider.value ? 'on' : ''));
   slider.setAttribute('aria-valuetext', toTime(+slider.value));
 }
-slider.addEventListener('input', () => { time.value = toTime(+slider.value); paint(); });
+slider.addEventListener('input', () => { time.value = toTime(+slider.value); paint(); show(); });
+// подписи в полях даты и времени
+function show(){
+  $('dateVal').textContent = date.value ? date.value.split('-').reverse().join('.') : 'Выберите дату';
+  $('timeVal').textContent = time.value ? time.value.slice(0,5) : 'Выберите время';
+}
+[date, time].forEach(el => {
+  ['input','change','blur'].forEach(t => el.addEventListener(t, show));
+  el.addEventListener('click', () => { try { el.showPicker(); } catch (e) {} });
+});
+show();
 time.addEventListener('input', () => {
   const [h,m] = time.value.split(':').map(Number);
   if (time.value) { slider.value = Math.round(((h-9)*60+m)/15); paint(); }
